@@ -1,105 +1,233 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>家庭 KTV 點歌機</title>
   <style>
-    body { font-family: sans-serif; margin: 0; padding: 16px; background: #111; color: #fff; }
-    h1 { text-align: center; font-size: 28px; margin-bottom: 16px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-    .card { background: #222; border-radius: 12px; overflow: hidden; cursor: pointer; border: 2px solid #444; }
-    .card img { width: 100%; display: block; }
-    .card-title { padding: 12px; font-size: 20px; font-weight: bold; line-height: 1.4; }
-    #player-view { display: none; max-width: 800px; margin: 0 auto; text-align: center; }
-    #yt-container { position: relative; width: 100%; padding-top: 56.25%; background: #000; border-radius: 12px; overflow: hidden; }
-    #yt-player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-    .btn-row { margin-top: 20px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-    button { font-size: 22px; padding: 14px 28px; border-radius: 10px; border: none; font-weight: bold; cursor: pointer; }
-    .btn-play { background: #2ecc71; color: #000; }
-    .btn-pause { background: #f1c40f; color: #000; }
-    .btn-back { background: #e74c3c; color: #fff; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: #121212;
+      color: #ffffff;
+    }
+    h1 { text-align: center; font-size: 26px; margin: 6px 0 14px; }
+    .tabs {
+      display: flex; gap: 8px; justify-content: center;
+      flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .tab-btn {
+      font-size: 18px; padding: 8px 18px; border-radius: 30px;
+      border: 2px solid #555; background: #222; color: #fff;
+      cursor: pointer; font-weight: bold;
+    }
+    .tab-btn.active { background: #2ecc71; color: #000; border-color: #2ecc71; }
+    .song-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px; max-width: 1000px; margin: 0 auto;
+    }
+    .card {
+      background: #1e1e1e; border-radius: 12px; overflow: hidden;
+      cursor: pointer; border: 2px solid #333;
+    }
+    .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
+    .card-title { padding: 10px; font-size: 16px; font-weight: bold; line-height: 1.3; }
+    #player-view { display: none; max-width: 900px; margin: 0 auto; }
+    .player-title { text-align: center; font-size: 20px; font-weight: bold; margin-bottom: 10px; }
+    .video-wrap {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: #000; border-radius: 12px; overflow: hidden; margin-bottom: 12px;
+    }
+    #yt-player { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .ctrl-btn {
+      font-size: 18px; padding: 12px 20px; border-radius: 12px;
+      border: none; cursor: pointer; font-weight: bold; color: #fff; background: #3498db;
+    }
+    .ctrl-btn.start { background: #2ecc71; color: #000; }
+    .ctrl-btn.pause { background: #f39c12; color: #000; }
+    .ctrl-btn.back { background: #7f8c8d; }
+    #audio-status {
+      text-align: center; font-size: 15px; color: #f1c40f;
+      margin: 8px 0; padding: 6px; border-radius: 8px; background: #222;
+    }
+    #backing-audio { width: 100%; margin-top: 6px; }
   </style>
 </head>
 <body>
 
   <div id="list-view">
     <h1>🎤 家庭 KTV 歌單</h1>
-    <div id="song-grid" class="grid"></div>
+    <div id="category-tabs" class="tabs"></div>
+    <div id="song-grid" class="song-grid"></div>
   </div>
 
   <div id="player-view">
-    <h1 id="now-playing"></h1>
-    <div id="yt-container"><div id="yt-player"></div></div>
-    <audio id="backing-audio" preload="auto"></audio>
-    <div class="btn-row">
-      <button class="btn-play" onclick="startSing()">▶ 開始唱歌</button>
-      <button class="btn-pause" onclick="pauseSing()">⏸ 暫停</button>
-      <button class="btn-back" onclick="backToList()">↩ 回歌單</button>
+    <div id="now-playing" class="player-title"></div>
+    <div class="video-wrap">
+      <div id="yt-player"></div>
     </div>
+
+    <div id="key-row" class="btn-row"></div>
+
+    <div class="btn-row">
+      <button class="ctrl-btn start" onclick="startSing()">▶ 開始唱歌</button>
+      <button class="ctrl-btn pause" onclick="pauseSing()">⏸ 暫停</button>
+      <button class="ctrl-btn" onclick="restartSing()">↺ 重唱這首</button>
+      <button class="ctrl-btn back" onclick="backToList()">← 回歌單</button>
+    </div>
+
+    <div id="audio-status">準備就緒，請點「▶ 開始唱歌」</div>
+    <audio id="backing-audio" preload="auto" controls playsinline></audio>
   </div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
   <script>
+    let allSongs = [];
+    let currentCategory = '全部';
     let ytPlayer = null;
     const audio = document.getElementById('backing-audio');
+    const statusEl = document.getElementById('audio-status');
 
-    function onYouTubeIframeAPIReady() {
-      loadSongs();
-    }
+    // 監聽音檔狀態，方便手機上直接看出問題
+    audio.addEventListener('error', () => {
+      statusEl.style.color = '#e74c3c';
+      statusEl.innerText = '❌ 找不到伴奏檔！請檢查路徑：' + audio.getAttribute('src');
+    });
+    audio.addEventListener('canplay', () => {
+      statusEl.style.color = '#2ecc71';
+      statusEl.innerText = '✅ 伴奏檔載入成功，可以開始唱歌';
+    });
 
     async function loadSongs() {
       try {
         const res = await fetch('./songs.json?t=' + Date.now());
-        const songs = await res.json();
-        const grid = document.getElementById('song-grid');
-        grid.innerHTML = songs.map((s, idx) => `
-          <div class="card" onclick='openSong(${JSON.stringify(s)})'>
-            <img src="${s.thumb}" alt="${s.title}">
+        allSongs = await res.json();
+        renderTabs();
+        renderSongs();
+      } catch (e) {
+        document.getElementById('song-grid').innerHTML =
+          '<p style="text-align:center;font-size:18px;">讀取歌單失敗：' + e.message + '</p>';
+      }
+    }
+
+    function renderTabs() {
+      const cats = new Set(['全部']);
+      allSongs.forEach(s => {
+        if (Array.isArray(s.category)) s.category.forEach(c => cats.add(c));
+        else if (s.category) cats.add(s.category);
+      });
+      document.getElementById('category-tabs').innerHTML = Array.from(cats).map(c => `
+        <button class="tab-btn ${c === currentCategory ? 'active' : ''}" onclick="selectCategory('${c}')">${c}</button>
+      `).join('');
+    }
+
+    function selectCategory(cat) {
+      currentCategory = cat;
+      renderTabs();
+      renderSongs();
+    }
+
+    function renderSongs() {
+      const filtered = currentCategory === '全部'
+        ? allSongs
+        : allSongs.filter(s => Array.isArray(s.category) ? s.category.includes(currentCategory) : s.category === currentCategory);
+
+      const grid = document.getElementById('song-grid');
+      if (!filtered.length) {
+        grid.innerHTML = '<p style="text-align:center;font-size:18px;">此分類目前沒有歌曲</p>';
+        return;
+      }
+      grid.innerHTML = filtered.map((s, idx) => {
+        const realIdx = allSongs.indexOf(s);
+        return `
+          <div class="card" onclick="openSongByIndex(${realIdx})">
+            <img src="${s.thumb}" alt="">
             <div class="card-title">${idx + 1}. ${s.title}</div>
           </div>
-        `).join('');
-      } catch (e) {
-        document.getElementById('song-grid').innerHTML = '<p style="text-align:center;font-size:20px;">目前歌單是空的，請先上傳 songs.json</p>';
-      }
+        `;
+      }).join('');
+    }
+
+    function openSongByIndex(idx) {
+      openSong(allSongs[idx]);
     }
 
     function openSong(song) {
       document.getElementById('list-view').style.display = 'none';
       document.getElementById('player-view').style.display = 'block';
       document.getElementById('now-playing').innerText = song.title;
-      audio.src = song.audio_url;
+
+      statusEl.style.color = '#f1c40f';
+      statusEl.innerText = '正在載入伴奏檔...';
+
+      const keyRow = document.getElementById('key-row');
+      const keyList = (song.keys && song.keys.length > 0)
+        ? song.keys
+        : [{ label: '原 Key', url: song.audio_url }];
+
+      audio.src = keyList[0].url;
+      audio.load();
+
+      keyRow.innerHTML = keyList.map((k, i) => `
+        <button class="tab-btn ${i === 0 ? 'active' : ''}" onclick="switchKey('${k.url}', this)">${k.label}</button>
+      `).join('');
 
       if (ytPlayer) {
         ytPlayer.cueVideoById(song.id);
       } else {
         ytPlayer = new YT.Player('yt-player', {
           videoId: song.id,
-          playerVars: { controls: 0, rel: 0, playsinline: 1 },
+          // 改為 controls: 1，讓廣告 Skip 按鈕正常運作
+          playerVars: { controls: 1, rel: 0, playsinline: 1 },
           events: { onReady: (e) => e.target.mute() }
         });
       }
     }
 
+    function switchKey(newUrl, btnEl) {
+      const wasPlaying = !audio.paused;
+      const currentTime = audio.currentTime;
+      pauseSing();
+      audio.src = newUrl;
+      audio.currentTime = currentTime;
+      document.querySelectorAll('#key-row .tab-btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      if (wasPlaying) startSing();
+    }
+
     function startSing() {
-      if (!ytPlayer) return;
-      ytPlayer.mute();
-      ytPlayer.seekTo(audio.currentTime, true);
-      ytPlayer.playVideo();
-      audio.play();
+      if (ytPlayer && ytPlayer.mute) {
+        ytPlayer.mute();
+        ytPlayer.playVideo();
+      }
+      audio.play().catch(err => {
+        statusEl.style.color = '#e74c3c';
+        statusEl.innerText = '請再點一次「▶ 開始唱歌」或下方播放鍵（' + err.message + '）';
+      });
     }
 
     function pauseSing() {
-      if (ytPlayer) ytPlayer.pauseVideo();
+      if (ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo();
       audio.pause();
+    }
+
+    function restartSing() {
+      pauseSing();
+      audio.currentTime = 0;
+      if (ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(0, true);
+      startSing();
     }
 
     function backToList() {
       pauseSing();
-      audio.currentTime = 0;
       document.getElementById('player-view').style.display = 'none';
       document.getElementById('list-view').style.display = 'block';
     }
+
+    loadSongs();
   </script>
 </body>
 </html>
