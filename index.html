@@ -31,7 +31,9 @@
     .card {
       background: #1e1e1e; border-radius: 12px; overflow: hidden;
       cursor: pointer; border: 2px solid #333;
+      transition: transform 0.15s ease;
     }
+    .card:active { transform: scale(0.98); }
     .card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; }
     .card-title { padding: 10px; font-size: 16px; font-weight: bold; line-height: 1.3; }
     #player-view { display: none; max-width: 900px; margin: 0 auto; }
@@ -58,12 +60,14 @@
 </head>
 <body>
 
+  <!-- 歌單列表畫面 -->
   <div id="list-view">
     <h1>🎤 家庭 KTV 歌單</h1>
     <div id="category-tabs" class="tabs"></div>
     <div id="song-grid" class="song-grid"></div>
   </div>
 
+  <!-- 播放畫面 -->
   <div id="player-view">
     <div id="now-playing" class="player-title"></div>
     <div class="video-wrap">
@@ -91,16 +95,58 @@
     const audio = document.getElementById('backing-audio');
     const statusEl = document.getElementById('audio-status');
 
-    // 監聽音檔狀態，方便手機上直接看出問題
+    // === 音檔載入狀態監聽 ===
     audio.addEventListener('error', () => {
       statusEl.style.color = '#e74c3c';
       statusEl.innerText = '❌ 找不到伴奏檔！請檢查路徑：' + audio.getAttribute('src');
     });
+
     audio.addEventListener('canplay', () => {
-      statusEl.style.color = '#2ecc71';
-      statusEl.innerText = '✅ 伴奏檔載入成功，可以開始唱歌';
+      if (audio.paused) {
+        statusEl.style.color = '#2ecc71';
+        statusEl.innerText = '✅ 伴奏檔載入成功，可以開始唱歌';
+      }
     });
 
+    // === 以伴奏音訊為主軸，自動同步 YouTube 影片 ===
+    // 1. 拖曳音訊進度條時，YouTube 影片自動跳到同一秒
+    audio.addEventListener('seeked', () => {
+      if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+        ytPlayer.seekTo(audio.currentTime, true);
+      }
+    });
+
+    // 2. 按下音訊條播放時，YouTube 影片自動跟著播並靜音
+    audio.addEventListener('play', () => {
+      statusEl.style.color = '#2ecc71';
+      statusEl.innerText = '🔊 伴奏播放中...';
+      if (ytPlayer && typeof ytPlayer.playVideo === 'function') {
+        ytPlayer.mute();
+        ytPlayer.playVideo();
+        if (Math.abs(ytPlayer.getCurrentTime() - audio.currentTime) > 0.6) {
+          ytPlayer.seekTo(audio.currentTime, true);
+        }
+      }
+    });
+
+    // 3. 按下音訊條暫停時，YouTube 影片自動跟著暫停
+    audio.addEventListener('pause', () => {
+      if (ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+        ytPlayer.pauseVideo();
+      }
+    });
+
+    // 4. 播放中每 1 秒自動檢查一次，防止畫面與伴奏不同步
+    setInterval(() => {
+      if (!audio.paused && ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+        const ytTime = ytPlayer.getCurrentTime();
+        if (Math.abs(ytTime - audio.currentTime) > 1.2) {
+          ytPlayer.seekTo(audio.currentTime, true);
+        }
+      }
+    }, 1000);
+
+    // === 讀取歌單與畫面渲染 ===
     async function loadSongs() {
       try {
         const res = await fetch('./songs.json?t=' + Date.now());
@@ -180,7 +226,7 @@
       } else {
         ytPlayer = new YT.Player('yt-player', {
           videoId: song.id,
-          // 改為 controls: 1，讓廣告 Skip 按鈕正常運作
+          // controls: 1 確保廣告 Skip 按鈕可正常點擊
           playerVars: { controls: 1, rel: 0, playsinline: 1 },
           events: { onReady: (e) => e.target.mute() }
         });
@@ -199,14 +245,19 @@
     }
 
     function startSing() {
+      // 最優先觸發音訊播放，避免被手機瀏覽器攔截
+      audio.play().then(() => {
+        statusEl.style.color = '#2ecc71';
+        statusEl.innerText = '🔊 伴奏播放中...';
+      }).catch(err => {
+        statusEl.style.color = '#e74c3c';
+        statusEl.innerText = '播放失敗：' + err.name + ' - ' + err.message;
+      });
+
       if (ytPlayer && ytPlayer.mute) {
         ytPlayer.mute();
         ytPlayer.playVideo();
       }
-      audio.play().catch(err => {
-        statusEl.style.color = '#e74c3c';
-        statusEl.innerText = '請再點一次「▶ 開始唱歌」或下方播放鍵（' + err.message + '）';
-      });
     }
 
     function pauseSing() {
